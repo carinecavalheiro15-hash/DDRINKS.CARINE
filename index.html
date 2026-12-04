@@ -3899,11 +3899,13 @@
 
             // Verifica se já existe um evento na mesma data
             const orcamentoExistente = orcamentos.find(o => o.id === orcamentoEditandoId);
-            const eventoExistente = orcamentos.find(evento => evento.data === dataEvento && evento.id !== orcamentoEditandoId && evento.status === 'aceito');
-            // Permitir criar ou editar orçamento na mesma data se o evento existente não estiver ACEITO
-            if (eventoExistente) {
-                showNotification(`Já existe um evento ACEITO cadastrado para a data ${formatarData(dataEvento)}!\n\nCliente: ${eventoExistente.cliente}\nStatus: ${eventoExistente.status}`, "warning");
-                return;
+            const eventosAceitosMesmoDia = orcamentos.filter(evento => evento.data === dataEvento && evento.id !== orcamentoEditandoId && evento.status === 'aceito');
+            // Permite criar/editar orçamento no mesmo dia de outro evento aceito, mas alerta o usuário
+            if (eventosAceitosMesmoDia.length > 0) {
+                const lista = eventosAceitosMesmoDia.map(e => `- ${e.cliente}`).join('\n');
+                const continuar = confirm(`ATENÇÃO: já existe evento ACEITO para ${formatarData(dataEvento)}:\n\n${lista}\n\nDeseja salvar este orçamento mesmo assim?`);
+                if (!continuar) return;
+                showNotification(`Atenção: já existe evento ACEITO em ${formatarData(dataEvento)} (${eventosAceitosMesmoDia.map(e => e.cliente).join(', ')})`, "warning");
             }
 
             const orcamentoParaSalvar = orcamentoExistente || {
@@ -5149,6 +5151,12 @@ html += htmlPacotes;
         function aceitarPacote(id, pacoteAceito) {
             const orcamento = orcamentos.find(o => o.id === id);
             if (orcamento) {
+                // Permite aceitar no mesmo dia de outro evento aceito, mas alerta o usuário
+                const aceitosMesmoDia = orcamentos.filter(o => o.id !== id && o.data === orcamento.data && o.status === 'aceito');
+                if (aceitosMesmoDia.length > 0) {
+                    const lista = aceitosMesmoDia.map(e => `- ${e.cliente}`).join('\n');
+                    if (!confirm(`ATENÇÃO: já existe evento ACEITO para ${formatarData(orcamento.data)}:\n\n${lista}\n\nDeseja aceitar este orçamento mesmo assim?`)) return;
+                }
                 orcamento.status = 'aceito';
                 orcamento.pacoteAceito = pacoteAceito;
                 // Usa totais por pacote salvos no momento da criação, se disponíveis,
